@@ -6,6 +6,14 @@ This is used by various modules within the npm CLI stack in order to send log ev
 
 Currently emits `log`, `output`, `input`, and `time` events.
 
+## Testing
+
+Tests use Node.js's built-in `node:test` runner and strict assertions.
+Run `npm test` to run the tests followed by linting, or `npm run test:cover`
+to check 100% line, branch, and function coverage on Node.js 24 or newer.
+Expected log levels and keys are asserted directly in the tests instead of
+using snapshots.
+
 ## API
 
 ```js

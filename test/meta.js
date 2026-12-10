@@ -1,4 +1,5 @@
-const t = require('tap')
+const assert = require('node:assert/strict')
+const { test } = require('node:test')
 const { META, output } = require('../')
 
 // just to show how this would be implemented in consumers
@@ -18,25 +19,28 @@ const getMeta = (...args) => {
 // an example of wrapping a handler
 const wrapMeta = (handler) => (level, ...args) => handler(level, ...getMeta(...args))
 
-t.test('meta', t => {
-  process.once('output', (level, ...rawArgs) => {
+test('meta', t => {
+  t.plan(3)
+  const handler = (level, ...rawArgs) => {
     const [meta, ...args] = getMeta(...rawArgs)
-    t.equal(level, 'standard')
-    t.ok(meta.force)
-    t.strictSame(args, ['arg1', 'arg2'])
-    t.end()
-  })
+    t.assert.equal(level, 'standard')
+    t.assert.ok(meta.force)
+    t.assert.deepStrictEqual(args, ['arg1', 'arg2'])
+  }
+  process.once('output', handler)
+  t.after(() => process.off('output', handler))
 
   output.standard('arg1', 'arg2', { [META]: 0, force: true })
 })
 
-t.test('wrap handler', t => {
-  process.once('output', wrapMeta((level, meta, ...args) => {
-    t.equal(level, 'standard')
-    t.ok(meta.force)
-    t.strictSame(args, ['arg1', { META: true }])
-    t.end()
-  }))
+test('wrap handler', t => {
+  const events = []
+  const handler = wrapMeta((...args) => events.push(args))
+  process.once('output', handler)
+  t.after(() => process.off('output', handler))
 
   output.standard('arg1', { META: true }, { [META]: null, force: true })
+  assert.deepStrictEqual(events, [
+    ['standard', { [META]: null, force: true }, 'arg1', { META: true }],
+  ])
 })
