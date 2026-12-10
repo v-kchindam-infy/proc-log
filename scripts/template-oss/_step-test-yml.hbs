@@ -1,0 +1,2 @@
+- name: Test
+  run: {{ rootNpmPath }} run test:cover --ignore-scripts {{~#if jobRunFlags}} {{ jobRunFlags }}{{/if}}

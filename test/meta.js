@@ -1,4 +1,5 @@
-const t = require('tap')
+const { it } = require('node:test')
+const assert = require('node:assert/strict')
 const { META, output } = require('../')
 
 // just to show how this would be implemented in consumers
@@ -18,25 +19,29 @@ const getMeta = (...args) => {
 // an example of wrapping a handler
 const wrapMeta = (handler) => (level, ...args) => handler(level, ...getMeta(...args))
 
-t.test('meta', t => {
-  process.once('output', (level, ...rawArgs) => {
+it('meta', t => {
+  const handler = t.mock.fn((level, ...rawArgs) => {
     const [meta, ...args] = getMeta(...rawArgs)
-    t.equal(level, 'standard')
-    t.ok(meta.force)
-    t.strictSame(args, ['arg1', 'arg2'])
-    t.end()
+    assert.equal(level, 'standard')
+    assert.ok(meta.force)
+    assert.deepStrictEqual(args, ['arg1', 'arg2'])
   })
+  process.once('output', handler)
+  t.after(() => process.off('output', handler))
 
   output.standard('arg1', 'arg2', { [META]: 0, force: true })
+  assert.equal(handler.mock.callCount(), 1)
 })
 
-t.test('wrap handler', t => {
-  process.once('output', wrapMeta((level, meta, ...args) => {
-    t.equal(level, 'standard')
-    t.ok(meta.force)
-    t.strictSame(args, ['arg1', { META: true }])
-    t.end()
+it('wrap handler', t => {
+  const handler = t.mock.fn(wrapMeta((level, meta, ...args) => {
+    assert.equal(level, 'standard')
+    assert.ok(meta.force)
+    assert.deepStrictEqual(args, ['arg1', { META: true }])
   }))
+  process.once('output', handler)
+  t.after(() => process.off('output', handler))
 
   output.standard('arg1', { META: true }, { [META]: null, force: true })
+  assert.equal(handler.mock.callCount(), 1)
 })

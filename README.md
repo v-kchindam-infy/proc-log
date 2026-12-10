@@ -6,6 +6,18 @@ This is used by various modules within the npm CLI stack in order to send log ev
 
 Currently emits `log`, `output`, `input`, and `time` events.
 
+## Testing
+
+Tests use the built-in Node.js test runner and strict assertions.
+
+- `npm test` runs all tests, followed by lint and template checks.
+- `npm run test:cover` runs all tests and requires 100% line, branch, and function coverage in `lib/`.
+- `npm run snap` updates Node.js snapshots if any are added. Existing API expectations use explicit assertions.
+
+CI runs the coverage command on every supported Node.js version and platform.
+The local template-oss content in `scripts/template-oss/` keeps generated test
+commands portable and preserves coverage checks across the CI matrix.
+
 ## API
 
 ```js
