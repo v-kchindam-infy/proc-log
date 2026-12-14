@@ -1,123 +1,102 @@
-const t = require('tap')
+const { describe, it } = require('node:test')
+const assert = require('node:assert/strict')
 const { input } = require('../')
 
-t.test('read', t => {
-  t.test('will await promise', async t => {
-    process.once('input', (level, resolve, reject, ...args) => {
-      if (level === 'read') {
-        t.strictSame(args, [1, 2, 3])
-        setTimeout(() => resolve('done'), 100)
-      }
-    })
+describe('read', () => {
+  it('will await promise', async t => {
+    const handler = (level, resolve, reject, ...args) => {
+      assert.equal(level, 'read')
+      assert.deepStrictEqual(args, [1, 2, 3])
+      setTimeout(() => resolve('done'), 100)
+    }
+    process.once('input', handler)
+    t.after(() => process.off('input', handler))
 
-    await t.resolves(input.read(1, 2, 3), 'done')
+    assert.equal(await input.read(1, 2, 3), 'done')
   })
 
-  t.test('can reject promise', async t => {
-    process.once('input', (level, resolve, reject, ...args) => {
-      if (level === 'read') {
-        t.strictSame(args, [1, 2, 3])
-        setTimeout(() => reject(new Error('not ok')), 100)
-      }
-    })
+  it('can reject promise', async t => {
+    const handler = (level, resolve, reject, ...args) => {
+      assert.equal(level, 'read')
+      assert.deepStrictEqual(args, [1, 2, 3])
+      setTimeout(() => reject(new Error('not ok')), 100)
+    }
+    process.once('input', handler)
+    t.after(() => process.off('input', handler))
 
-    await t.rejects(input.read(1, 2, 3), { message: 'not ok' })
+    await assert.rejects(input.read(1, 2, 3), { message: 'not ok' })
   })
-
-  t.end()
 })
 
-t.test('start and end', t => {
-  t.test('returns function to stop', t => {
-    const called = {}
-    const handler = (actual) => {
-      called[actual] = true
-      if (called.start && called.end) {
-        t.end()
-      }
-    }
+describe('start and end', () => {
+  it('returns function to stop', t => {
+    const called = []
+    const handler = (level) => called.push(level)
 
     process.on('input', handler)
-    t.teardown(() => process.off('input', handler))
+    t.after(() => process.off('input', handler))
 
     input.start()()
+    assert.deepStrictEqual(called, ['start', 'end'])
   })
 
-  t.test('sync callback', t => {
+  it('sync callback', () => {
     const res = input.start((...args) => {
-      t.strictSame(args, [], 'get no args')
+      assert.deepStrictEqual(args, [], 'get no args')
       return 1
     })
-    t.equal(res, 1)
-    t.end()
+    assert.equal(res, 1)
   })
 
-  t.test('async callback', async t => {
+  it('async callback', async () => {
     const res = await input.start((...args) => {
-      t.strictSame(args, [], 'get no args')
+      assert.deepStrictEqual(args, [], 'get no args')
       return Promise.resolve(1)
     })
-    t.equal(res, 1)
+    assert.equal(res, 1)
   })
 
-  t.test('async callback that errors', async t => {
-    const called = {}
-    const handler = (level) => called[level] = true
+  it('async callback that errors', async t => {
+    const called = []
+    const handler = (level) => called.push(level)
 
     process.on('input', handler)
-    t.teardown(() => process.off('input', handler))
+    t.after(() => process.off('input', handler))
 
-    await t.rejects(input.start(() => {
+    await assert.rejects(input.start(() => {
       return Promise.reject(new Error('not ok'))
     }), { message: 'not ok' })
 
-    t.ok(called.start)
-    t.ok(called.end)
+    assert.deepStrictEqual(called, ['start', 'end'])
   })
 
-  t.test('sync no callback but args', t => {
-    const called = {}
-    const handler = (level, ...args) => {
-      if (level === 'start') {
-        called.start = args
-      } else if (level === 'end') {
-        called.end = args
-        if (called.start && called.end) {
-          t.strictSame(called.start, [{ silent: true }], 'start event gets silent option')
-          t.strictSame(called.end, [{ silent: true }], 'end event gets silent option')
-          t.end()
-        }
-      }
-    }
+  it('sync no callback but args', t => {
+    const called = []
+    const handler = (level, ...args) => called.push([level, ...args])
 
     process.on('input', handler)
-    t.teardown(() => process.off('input', handler))
+    t.after(() => process.off('input', handler))
 
     const end = input.start({ silent: true })
     end()
+    assert.deepStrictEqual(called, [
+      ['start', { silent: true }],
+      ['end', { silent: true }],
+    ])
   })
 
-  t.test('async no callback but args', async t => {
-    const called = {}
-    const handler = (level, ...args) => {
-      if (level === 'start') {
-        called.start = args
-      } else if (level === 'end') {
-        called.end = args
-        if (called.start && called.end) {
-          t.strictSame(called.start, [{ silent: true }], 'start event gets silent option')
-          t.strictSame(called.end, [{ silent: true }], 'end event gets silent option')
-          t.end()
-        }
-      }
-    }
+  it('async no callback but args', async t => {
+    const called = []
+    const handler = (level, ...args) => called.push([level, ...args])
 
     process.on('input', handler)
-    t.teardown(() => process.off('input', handler))
+    t.after(() => process.off('input', handler))
 
     const end = await input.start({ silent: true })
     end()
+    assert.deepStrictEqual(called, [
+      ['start', { silent: true }],
+      ['end', { silent: true }],
+    ])
   })
-
-  t.end()
 })
